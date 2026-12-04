@@ -42,6 +42,13 @@ export const ErrorCodes = {
 export type ErrorCode = typeof ErrorCodes[keyof typeof ErrorCodes];
 
 /**
+ * Promise-based sleep helper (wraps setTimeout for async/await)
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
  * Retry utility with exponential backoff
  *
  * This function implements the retry pattern with exponential backoff and jitter.
@@ -67,16 +74,28 @@ export async function withRetry<T>(
   maxRetries: number = 3,
   delayMs: number = 1000
 ): Promise<T> {
-  // TODO: Implement retry logic with exponential backoff
-  // Hints:
-  // - Use a for loop from 1 to maxRetries
-  // - Use try/catch to catch errors
-  // - Calculate backoff: delayMs * Math.pow(2, attempt - 1)
-  // - Add jitter: Math.random() * 100
-  // - Use setTimeout wrapped in Promise for delay
-  // - Throw ReviewError with ErrorCodes.RETRY_EXHAUSTED if all retries fail
+  const attempts = Math.max(1, maxRetries);
+  let lastError: unknown;
 
-  throw new Error('Not implemented');
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts) break;
+
+      // Exponential backoff with jitter to avoid a thundering herd of synchronized retries
+      const backoff = delayMs * Math.pow(2, attempt - 1);
+      const jitter = Math.random() * 100;
+      await sleep(backoff + jitter);
+    }
+  }
+
+  throw new ReviewError(
+    `Operation failed after ${attempts} attempt(s): ${formatError(lastError)}`,
+    ErrorCodes.RETRY_EXHAUSTED,
+    { attempts, lastError: formatError(lastError) }
+  );
 }
 
 /**
@@ -96,14 +115,21 @@ export async function withTimeout<T>(
   timeoutMs: number,
   errorMessage: string = 'Operation timed out'
 ): Promise<T> {
-  // TODO: Implement timeout wrapper using Promise.race
-  // Hints:
-  // - Use Promise.race to race fn() against a timeout promise
-  // - The timeout promise should reject after timeoutMs milliseconds
-  // - Throw ReviewError with ErrorCodes.AGENT_TIMEOUT on timeout
-  // - Include timeoutMs in metadata
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  throw new Error('Not implemented');
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new ReviewError(errorMessage, ErrorCodes.AGENT_TIMEOUT, { timeoutMs })),
+      timeoutMs
+    );
+  });
+
+  try {
+    return await Promise.race([fn(), timeoutPromise]);
+  } finally {
+    // Clear the timer so it does not keep the process alive after fn() settles
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**

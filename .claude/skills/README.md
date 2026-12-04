@@ -44,11 +44,11 @@ Each skill must be in its own folder with a `SKILL.md` file:
 ├── javascript-best-practices/
 │   └── SKILL.md               ✅ Provided example
 ├── typescript-patterns/
-│   └── SKILL.md               TODO: Create
+│   └── SKILL.md               ✅ Implemented
 ├── security-analysis/
-│   └── SKILL.md               TODO: Create
-└── python-code-review/
-    └── SKILL.md               TODO: Create
+│   └── SKILL.md               ✅ Implemented
+└── performance-optimization/
+    └── SKILL.md               ✅ Implemented
 ```
 
 ## SKILL.md Format

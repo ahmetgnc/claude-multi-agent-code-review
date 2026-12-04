@@ -9,4 +9,6 @@ logs/
 coverage/
 *.tsbuildinfo
 .temp/
-reports/
+
+# Submission archive
+cd14715-project-submission.zip

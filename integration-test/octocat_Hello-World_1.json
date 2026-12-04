@@ -1,0 +1,121 @@
+{
+  "pullRequest": {
+    "owner": "octocat",
+    "repo": "Hello-World",
+    "number": 1
+  },
+  "fileReviews": [
+    {
+      "file": "README",
+      "codeQuality": {
+        "file": "README",
+        "issues": [
+          {
+            "line": 2,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Lines 2-4 each run a shell command straight into its explanatory text with no separator, e.g. `$ mkdir ~/Hello-WorldCreates a directory...`. This looks like a copy-paste from rendered GitHub docs that lost the line breaks. Anyone who copies the command gets `~/Hello-WorldCreates` as the directory name, and `git initSets up...` is not a valid command. The same problem affects lines 3 and 4.",
+            "suggestion": "Put the commands and their descriptions on separate lines, or separate them clearly:\n$ mkdir ~/Hello-World    # Creates a directory for your project called \"Hello-World\" in your user directory\n$ cd ~/Hello-World       # Changes the current working directory to your newly created directory\n$ git init               # Sets up the necessary Git files"
+          },
+          {
+            "line": 5,
+            "severity": "low",
+            "category": "style",
+            "description": "The sample output line (`Initialized empty Git repository in /Users/your_user_directory/Hello-World/.git/`) is not marked as output, so it reads like another instruction. It also contains a macOS-specific placeholder path, `/Users/your_user_directory`. No real secret or personal data is exposed.",
+            "suggestion": "Mark the output line as output, for example by indenting it or adding a label such as `# Output:`. Use a neutral placeholder such as `<path-to>/Hello-World/.git/`."
+          },
+          {
+            "line": 6,
+            "severity": "low",
+            "category": "style",
+            "description": "The file has no trailing newline (the patch shows `\\ No newline at end of file`). This is a minor POSIX/tooling convention issue and produces noisy diffs when lines are added later. The README also has no headings or structure, and `$ touch README` has no description, unlike the other commands.",
+            "suggestion": "End the file with a newline. Add a short description to the `touch` command in the same format as the others, and consider a Markdown README.md with fenced code blocks for the commands."
+          }
+        ],
+        "overallScore": 91,
+        "summary": "This is a plain-text documentation file with no executable code, so there are no security or performance concerns. The main problem is that commands and their descriptions are concatenated on the same line, which makes the copy-pasteable commands wrong and hard to read. The other issues are small: unmarked sample output and a missing trailing newline."
+      },
+      "testCoverage": {
+        "file": "README",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [],
+        "coverageEstimate": 100,
+        "summary": "README is a plain-text documentation file. It has no functions, classes, branches, or error paths, so there is nothing to cover. The repository root at the head SHA holds only this file, with no test directories or test files. The PR changes documentation text only, so no tests are needed."
+      },
+      "refactorings": {
+        "file": "README",
+        "suggestions": [
+          {
+            "type": "simplify",
+            "location": "README lines 2-6 (getting-started command block)",
+            "impact": "low",
+            "description": "Each command line has its explanation appended with no separator, for example `$ mkdir ~/Hello-WorldCreates a directory...`. This reads as one garbled token and can't be copy-pasted. It looks like the explanatory text was originally a separate annotation that got flattened. Put each explanation on its own comment line above the command, and keep the sample git output on its own line. This is a documentation-only restructure and the content stays the same. It could also be a fenced block if the file were renamed to README.md. The plain `README` name doesn't render Markdown, so the version below uses `#` comments, which also work in a shell.",
+            "before": "Hello World!\n$ mkdir ~/Hello-WorldCreates a directory for your project called \"Hello-World\" in your user directory\n$ cd ~/Hello-WorldChanges the current working directory to your newly created directory\n$ git initSets up the necessary Git files\nInitialized empty Git repository in /Users/your_user_directory/Hello-World/.git/\n$ touch README",
+            "after": "Hello World!\n\n# Creates a directory for your project called \"Hello-World\" in your user directory\n$ mkdir ~/Hello-World\n\n# Changes the current working directory to your newly created directory\n$ cd ~/Hello-World\n\n# Sets up the necessary Git files\n$ git init\nInitialized empty Git repository in /Users/your_user_directory/Hello-World/.git/\n\n# Creates an empty README file\n$ touch README\n",
+            "benefits": "Commands can be copied and run as written, and each command is visibly separate from its description. The sample output is clearly distinct from the commands. Adding a new step later only means adding one more comment and command pair. A trailing newline is also added, since the original had none, which avoids the 'No newline at end of file' diff noise."
+          }
+        ],
+        "summary": "README is a short plain-text file. It contains a greeting followed by a git quick-start walkthrough with five lines of shell commands, explanations and sample output. No source code was changed in this PR, so code-level refactoring (patterns, modernization, extraction) does not apply. The only worthwhile cleanup is separating each command from its explanation, which the PR currently runs together on the same line."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 1,
+    "overallScore": 95,
+    "criticalIssues": 0,
+    "highPriorityTests": 0,
+    "refactoringOpportunities": 1
+  },
+  "recommendations": [
+    {
+      "priority": "medium",
+      "category": "Documentation",
+      "description": "Separate each shell command from its explanation in README (lines 2-4). Currently they are concatenated (e.g. `$ mkdir ~/Hello-WorldCreates a directory...`), so the commands can't be copy-pasted and would create a directory named `Hello-WorldCreates`. Put each explanation on its own `#` comment line above the command, or use trailing comments.",
+      "files": [
+        "README"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Refactoring",
+      "description": "Mark the sample git output line (`Initialized empty Git repository in ...`) as output, for example with indentation or an `# Output:` label. Replace the macOS-specific `/Users/your_user_directory` path with a neutral placeholder.",
+      "files": [
+        "README"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Style",
+      "description": "End README with a trailing newline to avoid 'No newline at end of file' diff noise. Add a description to the undocumented `$ touch README` step so it matches the other commands.",
+      "files": [
+        "README"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Documentation",
+      "description": "Consider renaming README to README.md and using fenced code blocks for the commands. GitHub would then render the walkthrough properly and the structure would be easier to extend.",
+      "files": [
+        "README"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Testing",
+      "description": "No tests are needed. This PR only changes plain-text documentation, and the test-coverage analyzer found no functions, branches or error paths to cover.",
+      "files": [
+        "README"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-12-04T13:47:58.499Z",
+    "duration": 56503,
+    "agentVersions": {
+      "code-quality-analyzer": "1.0.0",
+      "test-coverage-analyzer": "1.0.0",
+      "refactoring-suggester": "1.0.0"
+    }
+  }
+}

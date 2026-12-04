@@ -1,0 +1,220 @@
+{
+  "pullRequest": {
+    "owner": "udacity",
+    "repo": "cd14715-simple-todo-app",
+    "number": 1
+  },
+  "fileReviews": [
+    {
+      "file": "fixtures/clean-code.ts",
+      "codeQuality": {
+        "file": "fixtures/clean-code.ts",
+        "issues": [
+          {
+            "line": 75,
+            "severity": "medium",
+            "category": "security",
+            "description": "generateId() builds user IDs from Date.now() and Math.random(). Math.random() is not cryptographically secure, so the IDs are predictable and can collide under concurrent creation. If these IDs are used in URLs or for lookups, an attacker could guess or enumerate them (OWASP A02/A04).",
+            "suggestion": "Use a CSPRNG-backed ID: import { randomUUID } from 'node:crypto'; function generateId(): string { return `user_${randomUUID()}`; }"
+          },
+          {
+            "line": 81,
+            "severity": "low",
+            "category": "bug-risk",
+            "description": "saveUser is a stub. The query and params are built but never used, and the db.query call is commented out (line 86). createUser therefore reports success without persisting anything, which is silent data loss if this reaches production. Unused locals would also fail noUnusedLocals or lint rules.",
+            "suggestion": "Wire up the real DB client (await db.query(query, params);), or throw new Error('Not implemented') until it is. Remove the commented-out code."
+          },
+          {
+            "line": 34,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "sanitizeInput HTML-escapes the name before it is stored (line 55). This couples the storage format to one output context and can lead to double-encoding when the value is rendered by an auto-escaping framework. The stored name is also altered, for example O'Brien becomes O&#039;Brien. The doc comment 'prevent XSS' overstates the protection, since escaping is context-dependent.",
+            "suggestion": "Store the raw (validated) name and escape at render time with the framework's escaping. If you keep this function, rename it to escapeHtml and document that it is only safe for HTML text and attribute contexts."
+          },
+          {
+            "line": 46,
+            "severity": "low",
+            "category": "bug-risk",
+            "description": "Validation is minimal. A whitespace-only name passes the truthiness check, and the email and name have no trimming or maximum length. Email is lower-cased after validation without being trimmed. CreateUserInput is only a compile-time type, so non-string values from untrusted JSON would reach isValidEmail and sanitizeInput at runtime and throw TypeErrors.",
+            "suggestion": "Check types and normalize first: const email = input.email.trim().toLowerCase(); const name = input.name.trim(); if (typeof input.email !== 'string' || typeof input.name !== 'string' || !name || name.length > 100 || email.length > 254) throw new Error('Invalid input');"
+          }
+        ],
+        "overallScore": 89,
+        "summary": "The file is small, well typed and well documented. Its structure is clear and it uses a parameterized-query pattern and basic validation. The main concerns are the Math.random()-based ID generation, a saveUser stub that silently persists nothing, and light input validation and sanitization. None of these are high or critical. Note that the typescript-patterns skill failed to load because of a permission error, so the TypeScript review was done manually and the ESLint pass was skipped."
+      },
+      "testCoverage": {
+        "file": "fixtures/clean-code.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "createUser() line 46",
+            "priority": "critical",
+            "reasoning": "createUser is the main business function. It validates input, sanitizes the name, builds the user, and persists it. It handles user data, so its validation and sanitization steps affect data integrity and security. No test file exists in the repository. The repo contains only README.md and fixtures/clean-code.ts.",
+            "suggestedTest": "it('createUser returns a user with lowercased email, sanitized name, generated id and createdAt', async () => {\n  const user = await createUser({ email: 'John@Example.COM', name: '<b>John</b>' });\n  expect(user.email).toBe('john@example.com');\n  expect(user.name).toBe('&lt;b&gt;John&lt;/b&gt;');\n  expect(user.id).toMatch(/^user_\\d+_[a-z0-9]+$/);\n  expect(user.createdAt).toBeInstanceOf(Date);\n});"
+          },
+          {
+            "type": "branch",
+            "location": "createUser() line 48 - missing email/name guard",
+            "priority": "high",
+            "reasoning": "The `!input.email || !input.name` check is an early-return validation branch. It has two sides (email missing, name missing), and neither is tested.",
+            "suggestedTest": "it.each([\n  [{ email: '', name: 'John' }],\n  [{ email: 'john@example.com', name: '' }],\n  [{ email: '', name: '' }]\n])('createUser rejects missing email or name: %j', async (input) => {\n  await expect(createUser(input)).rejects.toThrow('Email and name are required');\n});"
+          },
+          {
+            "type": "branch",
+            "location": "createUser() line 52 - invalid email format branch",
+            "priority": "high",
+            "reasoning": "A malformed email must be rejected before the user is created or saved. This branch is untested.",
+            "suggestedTest": "it('createUser rejects an invalid email format', async () => {\n  await expect(createUser({ email: 'not-an-email', name: 'John' })).rejects.toThrow('Invalid email format');\n});"
+          },
+          {
+            "type": "function",
+            "location": "sanitizeInput() line 31",
+            "priority": "critical",
+            "reasoning": "This is the XSS defence for user-supplied names. Each of the four replacements (<, >, \", ') is untested. The function is also untested on inputs with no special characters, on empty strings, and on input containing a literal '&'. It does not escape '&', so a pre-encoded entity passes through unchanged. A test should document this behaviour.",
+            "suggestedTest": "it('sanitizeInput escapes <, >, double quote and single quote', () => {\n  expect(sanitizeInput(`<script>alert(\"x\")</script>'`)).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&#039;');\n});\n\nit('sanitizeInput leaves safe text unchanged and handles empty string', () => {\n  expect(sanitizeInput('Plain text')).toBe('Plain text');\n  expect(sanitizeInput('')).toBe('');\n});"
+          },
+          {
+            "type": "function",
+            "location": "isValidEmail() line 24",
+            "priority": "high",
+            "reasoning": "This regex gates user creation and has no tests. It needs valid cases and invalid cases such as a missing @, a missing domain dot, whitespace, and an empty string.",
+            "suggestedTest": "it.each(['a@b.co', 'john.doe+tag@example.com'])('isValidEmail accepts %s', (e) => {\n  expect(isValidEmail(e)).toBe(true);\n});\n\nit.each(['', 'plain', 'a@b', '@b.com', 'a@.com', 'a b@c.com', 'a@b .com'])('isValidEmail rejects %j', (e) => {\n  expect(isValidEmail(e)).toBe(false);\n});"
+          },
+          {
+            "type": "edge-case",
+            "location": "createUser() - validation order and non-persistence on failure",
+            "priority": "medium",
+            "reasoning": "Nothing verifies that invalid input throws before any save attempt. Whitespace-only names such as '   ' pass the truthiness check, and nothing documents that behaviour. An email with surrounding whitespace is rejected by the regex. A test would pin down both behaviours.",
+            "suggestedTest": "it('createUser accepts a whitespace-only name (documents current behaviour) but rejects an email with surrounding whitespace', async () => {\n  const user = await createUser({ email: 'a@b.co', name: '   ' });\n  expect(user.name).toBe('   ');\n  await expect(createUser({ email: ' a@b.co ', name: 'x' })).rejects.toThrow('Invalid email format');\n});"
+          },
+          {
+            "type": "function",
+            "location": "generateId() line 77 (private, reached via createUser)",
+            "priority": "medium",
+            "reasoning": "The function is not exported, so tests can only reach it through createUser. Uniqueness and format are untested. IDs created in the same millisecond rely only on Math.random for uniqueness.",
+            "suggestedTest": "it('createUser generates distinct ids for consecutive users', async () => {\n  const ids = await Promise.all(Array.from({ length: 50 }, () => createUser({ email: 'a@b.co', name: 'A' }).then(u => u.id)));\n  expect(new Set(ids).size).toBe(50);\n});"
+          },
+          {
+            "type": "function",
+            "location": "saveUser() line 84 (private, reached via createUser)",
+            "priority": "low",
+            "reasoning": "saveUser is currently a stub because the db call is commented out. Its only observable behaviour is resolving. Once a real db call is added, a test with a mocked db client should assert the parameterized query and its parameters.",
+            "suggestedTest": "it('createUser resolves after saveUser completes', async () => {\n  await expect(createUser({ email: 'a@b.co', name: 'A' })).resolves.toMatchObject({ email: 'a@b.co', name: 'A' });\n});"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "fixtures/clean-code.ts has no test file. The repo contains only README.md and the fixtures directory, so none of its three exported functions (isValidEmail, sanitizeInput, createUser) or two private helpers (generateId, saveUser) are exercised. Coverage is estimated at 0%. The highest-priority gaps are the XSS sanitization in sanitizeInput and the validation branches and the happy path in createUser. The file is an eval fixture, so these tests would mainly document its expected behaviour."
+      },
+      "refactorings": {
+        "file": "fixtures/clean-code.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "sanitizeInput() lines 33-39",
+            "impact": "low",
+            "description": "Replace the chain of four .replace() calls with a lookup table and a single regex pass. Supporting another character then means adding one map entry, and the string is scanned once instead of four times. The output is identical, because each character is replaced independently and none of the replacement strings contain a matched character other than '&', which is not in the character class.",
+            "before": "export function sanitizeInput(input: string): string {\n  return input\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#039;');\n}",
+            "after": "const HTML_ESCAPES: Readonly<Record<string, string>> = {\n  '<': '&lt;',\n  '>': '&gt;',\n  '\"': '&quot;',\n  \"'\": '&#039;',\n};\n\nexport function sanitizeInput(input: string): string {\n  return input.replace(/[<>\"']/g, (char) => HTML_ESCAPES[char]);\n}",
+            "benefits": "Data-driven and easier to extend. The escaped characters are declared in one place. The input is scanned once. Unit tests can iterate over the table."
+          },
+          {
+            "type": "simplify",
+            "location": "isValidEmail() lines 25-28",
+            "impact": "low",
+            "description": "Hoist the regex literal to a named module-level constant. The pattern then has a name, is not re-created on every call, and can be reused or tested on its own. The regex has no g or y flag, so sharing it carries no lastIndex state risk.",
+            "before": "export function isValidEmail(email: string): boolean {\n  const emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n  return emailRegex.test(email);\n}",
+            "after": "const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nexport function isValidEmail(email: string): boolean {\n  return EMAIL_PATTERN.test(email);\n}",
+            "benefits": "The function body shrinks to one line. The constant is named and reusable. The regex is not rebuilt per call."
+          },
+          {
+            "type": "extract-function",
+            "location": "createUser() lines 44-69",
+            "impact": "low",
+            "description": "createUser mixes validation, object construction and persistence. Pulling validation into its own function leaves createUser as a short orchestration. The validation rules can then be tested without touching persistence. The error messages and the order of checks stay the same.",
+            "before": "export async function createUser(input: CreateUserInput): Promise<User> {\n  // Validate input\n  if (!input.email || !input.name) {\n    throw new Error('Email and name are required');\n  }\n\n  if (!isValidEmail(input.email)) {\n    throw new Error('Invalid email format');\n  }\n\n  // Sanitize input\n  const sanitizedName = sanitizeInput(input.name);\n\n  // Create user object\n  const user: User = {\n    id: generateId(),\n    email: input.email.toLowerCase(),\n    name: sanitizedName,\n    createdAt: new Date()\n  };\n\n  // Save to database (using parameterized query)\n  await saveUser(user);\n\n  return user;\n}",
+            "after": "function assertValidInput({ email, name }: CreateUserInput): void {\n  if (!email || !name) {\n    throw new Error('Email and name are required');\n  }\n  if (!isValidEmail(email)) {\n    throw new Error('Invalid email format');\n  }\n}\n\nexport async function createUser(input: CreateUserInput): Promise<User> {\n  assertValidInput(input);\n\n  const user: User = {\n    id: generateId(),\n    email: input.email.toLowerCase(),\n    name: sanitizeInput(input.name),\n    createdAt: new Date(),\n  };\n\n  await saveUser(user);\n  return user;\n}",
+            "benefits": "Each function has one responsibility. The validation rules can be tested directly. The step-by-step comments are no longer needed because the function names carry that meaning."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "saveUser() lines 81-87",
+            "impact": "medium",
+            "description": "saveUser builds `query` and `params` but never uses them, because the db call is commented out. The module-private function also hard-codes persistence, so createUser cannot be tested without it. Introduce a small UserRepository interface and inject it, with a default implementation. This removes the dead locals and the commented-out code, and gives the real database client a place to plug in.",
+            "before": "async function saveUser(user: User): Promise<void> {\n  // Using parameterized query - safe from SQL injection\n  const query = 'INSERT INTO users (id, email, name, created_at) VALUES ($1, $2, $3, $4)';\n  const params = [user.id, user.email, user.name, user.createdAt];\n  \n  // await db.query(query, params);\n}",
+            "after": "export interface UserRepository {\n  save(user: User): Promise<void>;\n}\n\nconst INSERT_USER_SQL =\n  'INSERT INTO users (id, email, name, created_at) VALUES ($1, $2, $3, $4)';\n\nexport const defaultUserRepository: UserRepository = {\n  async save(user) {\n    const params = [user.id, user.email, user.name, user.createdAt];\n    // await db.query(INSERT_USER_SQL, params);\n    void INSERT_USER_SQL;\n    void params;\n  },\n};\n\nexport async function createUser(\n  input: CreateUserInput,\n  repository: UserRepository = defaultUserRepository,\n): Promise<User> {\n  // ...validation and construction as above...\n  await repository.save(user);\n  return user;\n}",
+            "benefits": "Persistence is injectable, so createUser can be unit-tested with an in-memory fake. The SQL string becomes a named constant. Adding the real database call later does not touch createUser. Callers that pass no repository keep the same behavior."
+          }
+        ],
+        "summary": "The file is small and already clean. It has two exported helpers (isValidEmail, sanitizeInput), an orchestrating createUser, and two private helpers (generateId, saveUser), all with clear names and doc comments. The suggestions are minor: a lookup table for escaping, a hoisted regex constant, a validation extraction, and dependency injection for persistence to remove the stubbed dead code. None is required. The Skill tool call for typescript-patterns failed with a permission error, so the suggestions rely on general TypeScript idioms."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 1,
+    "overallScore": 53,
+    "criticalIssues": 0,
+    "highPriorityTests": 5,
+    "refactoringOpportunities": 4
+  },
+  "recommendations": [
+    {
+      "priority": "high",
+      "category": "Testing",
+      "description": "Add a unit test suite for fixtures/clean-code.ts. There is currently no test file (0% estimated coverage). Start with the critical gaps: sanitizeInput (each of <, >, \", ' plus empty and plain strings) and the createUser happy path (lowercased email, sanitized name, generated id and createdAt).",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Testing",
+      "description": "Cover the validation branches. Test createUser's missing email/name guard and its invalid-email branch, and test isValidEmail with valid and invalid inputs (no @, no domain dot, whitespace, empty string).",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Security",
+      "description": "Replace Math.random()/Date.now() ID generation in generateId() with a CSPRNG-backed ID such as crypto.randomUUID(). The current IDs are predictable and can collide under concurrent creation.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Bug Risk",
+      "description": "saveUser is a stub: the query and params are built but db.query is commented out, so createUser reports success without persisting anything. Wire up the real DB client or throw a 'not implemented' error, and remove the dead code. Consider injecting a UserRepository so persistence can be mocked in tests.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Security",
+      "description": "Strengthen input validation and revisit sanitization. Trim and length-limit email and name, check runtime types, and reject whitespace-only names. Consider storing the raw validated name and escaping at render time, since storing HTML-escaped values risks double-encoding.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Refactoring",
+      "description": "Apply the small clean-code refactors: extract validation from createUser into assertValidInput, hoist the email regex to a named constant, and use a lookup table for HTML escaping in sanitizeInput.",
+      "files": [
+        "fixtures/clean-code.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-12-04T13:39:12.801Z",
+    "duration": 89116,
+    "agentVersions": {
+      "code-quality-analyzer": "1.0.0",
+      "test-coverage-analyzer": "1.0.0",
+      "refactoring-suggester": "1.0.0"
+    }
+  }
+}
